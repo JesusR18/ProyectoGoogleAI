@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard SST – Seguridad y Salud en el Trabajo</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --font: 'DM Sans', sans-serif; --mono: 'DM Mono', monospace;
+            --bg: #0d1117; --surface: #161b22; --surface2: #1c2128;
+            --border: #30363d; --border-light: #21262d;
+            --text: #e6edf3; --text-muted: #7d8590; --text-dim: #484f58;
+            --accent: #00d4aa; --accent2: #00bfa0;
+            --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
+            --info: #3b82f6; --purple: #8b5cf6;
+            --radius: 10px; --radius-sm: 6px;
+            --shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
+        body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.5; }
+        .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 32px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+        .topbar-brand { display: flex; align-items: center; gap: 12px; }
+        .brand-icon { width: 38px; height: 38px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+        .brand-title { font-size: 1rem; font-weight: 700; letter-spacing: -0.3px; }
+        .brand-sub { font-size: 0.72rem; color: var(--text-muted); font-weight: 400; }
+        .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .status-dot { display: flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--text-muted); }
+        .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); box-shadow: 0 0 6px var(--success); animation: pulse 2s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.4} }
+        .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: var(--radius-sm); font-family: var(--font); font-size: 0.8rem; font-weight: 600; cursor: pointer; border: 1px solid transparent; transition: all 0.18s ease; white-space: nowrap; text-decoration: none; }
+        .btn:hover { transform: translateY(-1px); }
+        .btn-ghost { background: transparent; border-color: var(--border); color: var(--text-muted); }
+        .btn-ghost:hover { border-color: var(--accent); color: var(--accent); background: rgba(0,212,170,0.06); }
+        .btn-accent { background: var(--accent); color: #0d1117; }
+        .btn-accent:hover { background: #00bfa0; box-shadow: 0 4px 14px rgba(0,212,170,0.35); }
+        .btn-info { background: rgba(59,130,246,0.15); border-color: rgba(59,130,246,0.3); color: var(--info); }
+        .btn-danger { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.3); color: var(--danger); }
+        .btn-ai { background: linear-gradient(135deg,rgba(139,92,246,0.2),rgba(59,130,246,0.2)) !important; border: 1px solid rgba(139,92,246,0.4) !important; color: #c4b5fd !important; }
+        .main { padding: 28px 32px; max-width: 1920px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+        .controls-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 20px; }
+        .controls-left, .controls-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .filter-group { display: flex; align-items: center; gap: 8px; }
+        .filter-group label { font-size: 0.8rem; color: var(--text-muted); font-weight: 500; }
+        .filter-select { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-family: var(--font); font-size: 0.82rem; padding: 6px 10px; cursor: pointer; transition: border-color 0.18s; }
+        .filter-select:focus { outline: none; border-color: var(--accent); }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+        .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 16px; display: flex; flex-direction: column; gap: 8px; position: relative; overflow: hidden; transition: border-color 0.2s, transform 0.2s; cursor: default; }
+        .kpi-card:hover { transform: translateY(-2px); border-color: var(--border-light); }
+        .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+        .kpi-card.danger::before { background: var(--danger); } .kpi-card.warning::before { background: var(--warning); } .kpi-card.info::before { background: var(--info); } .kpi-card.success::before { background: var(--success); } .kpi-card.purple::before { background: var(--purple); }
+        .kpi-icon-wrap { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+        .kpi-card.danger .kpi-icon-wrap{background:rgba(239,68,68,0.12)} .kpi-card.warning .kpi-icon-wrap{background:rgba(245,158,11,0.12)} .kpi-card.info .kpi-icon-wrap{background:rgba(59,130,246,0.12)} .kpi-card.success .kpi-icon-wrap{background:rgba(16,185,129,0.12)} .kpi-card.purple .kpi-icon-wrap{background:rgba(139,92,246,0.12)}
+        .kpi-value { font-size: 2rem; font-weight: 700; letter-spacing: -1px; line-height: 1; }
+        .kpi-card.danger .kpi-value{color:var(--danger)} .kpi-card.warning .kpi-value{color:var(--warning)} .kpi-card.info .kpi-value{color:var(--info)} .kpi-card.success .kpi-value{color:var(--success)} .kpi-card.purple .kpi-value{color:var(--purple)}
+        .kpi-label { font-size: 0.75rem; color: var(--text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+        .kpi-delta { font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px; width: fit-content; }
+        .kpi-delta.up{background:rgba(239,68,68,0.12);color:var(--danger)} .kpi-delta.down{background:rgba(16,185,129,0.12);color:var(--success)} .kpi-delta.neutral{background:rgba(125,133,144,0.12);color:var(--text-muted)}
+        .section-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+        .section-title { font-size: 0.95rem; font-weight: 700; color: var(--text); text-transform: uppercase; letter-spacing: 0.8px; }
+        .section-line { flex: 1; height: 1px; background: var(--border); }
+        .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+        .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 10px; transition: border-color 0.2s; }
+        .chart-card:hover { border-color: #3d444d; }
+        .chart-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .chart-title { font-size: 0.82rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; flex: 1; }
+        .chart-actions { display: flex; gap: 4px; }
+        .chart-btn { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; transition: all 0.15s; }
+        .chart-btn:hover { border-color: var(--accent); color: var(--accent); }
+        .chart-btn.active { background: var(--accent); border-color: var(--accent); color: #0d1117; }
+        .info-btn { background: none; border: none; cursor: pointer; color: var(--text-dim); font-size: 0.9rem; transition: color 0.15s; line-height: 1; padding: 2px; }
+        .info-btn:hover { color: var(--accent2); }
+        .chart-canvas-wrap { flex: 1; position: relative; min-height: 240px; }
+        .chart-canvas-wrap canvas { width: 100% !important; height: 100% !important; }
+        .indices-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+        .gauge-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+        .gauge-header { display: flex; align-items: center; justify-content: space-between; }
+        .gauge-label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .gauge-canvas-wrap { position: relative; height: 160px; }
+        .gauge-canvas-wrap canvas { width: 100% !important; height: 100% !important; }
+        .gauge-meta { display: flex; justify-content: space-between; align-items: center; }
+        .gauge-target { font-size: 0.72rem; color: var(--text-muted); }
+        .gauge-status { font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 4px; }
+        .gauge-status.good{background:rgba(16,185,129,0.12);color:var(--success)} .gauge-status.warn{background:rgba(245,158,11,0.12);color:var(--warning)} .gauge-status.bad{background:rgba(239,68,68,0.12);color:var(--danger)}
+        .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+        .data-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+        .data-table thead { background: var(--surface2); }
+        .data-table th { padding: 10px 14px; text-align: center; font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+        .data-table th:first-child { text-align: left; }
+        .data-table td { padding: 9px 14px; text-align: center; border-bottom: 1px solid var(--border-light); color: var(--text); font-family: var(--mono); font-size: 0.8rem; }
+        .data-table td:first-child { text-align: left; font-family: var(--font); font-weight: 600; color: var(--text); }
+        .data-table tbody tr:last-child td { border-bottom: none; }
+        .data-table tbody tr:hover { background: rgba(255,255,255,0.02); }
+        .data-table tfoot td { padding: 10px 14px; font-weight: 700; border-top: 1px solid var(--border); background: var(--surface2); font-family: var(--font); color: var(--accent); }
+        .cell-danger{color:var(--danger)!important;font-weight:600} .cell-success{color:var(--success)!important} .cell-warning{color:var(--warning)!important}
+        .pct-bar{display:flex;align-items:center;gap:6px} .pct-track{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden} .pct-fill{height:100%;border-radius:2px;transition:width 0.6s ease} .pct-val{font-family:var(--mono);font-size:0.78rem;min-width:36px}
+        .capa-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+        .capa-table th { padding: 10px 14px; text-align: left; background: var(--surface2); color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 1px solid var(--border); }
+        .capa-table td { padding: 10px 14px; border-bottom: 1px solid var(--border-light); color: var(--text); font-size: 0.83rem; }
+        .capa-table tbody tr:last-child td { border-bottom: none; }
+        .status-pill{padding:3px 10px;border-radius:20px;font-size:0.72rem;font-weight:700;white-space:nowrap}
+        .pill-abierto{background:rgba(239,68,68,0.15);color:var(--danger);border:1px solid rgba(239,68,68,0.3)} .pill-en-progreso{background:rgba(245,158,11,0.15);color:var(--warning);border:1px solid rgba(245,158,11,0.3)} .pill-cerrado{background:rgba(16,185,129,0.15);color:var(--success);border:1px solid rgba(16,185,129,0.3)}
+        .priority-high{color:var(--danger);font-weight:700} .priority-med{color:var(--warning);font-weight:600} .priority-low{color:var(--success)}
+        .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 500; align-items: center; justify-content: center; padding: 20px; }
+        .modal-backdrop.open { display: flex; }
+        .modal-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); max-height: 90vh; overflow-y: auto; width: 100%; animation: modalIn 0.22s ease; }
+        @keyframes modalIn{from{opacity:0;transform:scale(0.96) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+        .modal-sm{max-width:480px} .modal-lg{max-width:960px}
+        .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid var(--border); }
+        .modal-title { font-size: 1rem; font-weight: 700; }
+        .modal-close { background: none; border: none; color: var(--text-muted); font-size: 1.3rem; cursor: pointer; line-height: 1; padding: 4px; border-radius: 4px; transition: color 0.15s; }
+        .modal-close:hover { color: var(--danger); }
+        .modal-body { padding: 20px 22px; }
+        .info-block { margin-bottom: 16px; }
+        .info-block-title { font-size: 0.75rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
+        .info-block p { font-size: 0.87rem; color: var(--text-muted); line-height: 1.6; }
+        .formula-box { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px; font-family: var(--mono); font-size: 0.83rem; color: var(--accent); }
+        .alert-banner { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); border-radius: var(--radius); padding: 16px 20px; display: flex; gap: 14px; align-items: flex-start; }
+        .alert-icon{font-size:1.5rem;flex-shrink:0} .alert-title{font-size:0.95rem;font-weight:700;color:var(--danger);margin-bottom:4px} .alert-text{font-size:0.85rem;color:var(--text-muted)}
+        #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+        .toast { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 16px; font-size: 0.82rem; color: var(--text); box-shadow: var(--shadow); animation: slideIn 0.25s ease, fadeOut 0.4s ease 2.6s forwards; max-width: 300px; display: flex; align-items: center; gap: 8px; }
+        .toast.success{border-left:3px solid var(--success)} .toast.error{border-left:3px solid var(--danger)} .toast.info{border-left:3px solid var(--info)}
+        @keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+        @keyframes fadeOut{to{opacity:0;transform:translateY(8px)}}
+        .ai-panel { background: linear-gradient(135deg,rgba(139,92,246,0.06),rgba(59,130,246,0.06)); border: 1px solid rgba(139,92,246,0.25); border-radius: var(--radius); overflow: hidden; }
+        .ai-panel-header { padding: 14px 18px; border-bottom: 1px solid rgba(139,92,246,0.2); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+        .ai-header-left{display:flex;align-items:center;gap:10px}
+        .ai-brain-icon { width: 34px; height: 34px; border-radius: 8px; background: linear-gradient(135deg,rgba(139,92,246,0.3),rgba(59,130,246,0.3)); display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+        .ai-title{font-size:0.88rem;font-weight:700;color:#c4b5fd} .ai-subtitle{font-size:0.72rem;color:var(--text-muted)}
+        .ai-body{padding:18px}
+        .ai-output{font-size:0.83rem;color:var(--text);line-height:1.7;white-space:pre-wrap;min-height:120px}
+        .ai-output.loading{color:var(--text-muted);font-style:italic} .ai-output.error{color:var(--danger)}
+        .typing-cursor{display:inline-block;width:2px;height:14px;background:var(--accent);margin-left:2px;animation:blink 0.7s infinite}
+        @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+        .simulator-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+        .simulator-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+        .sim-title{font-size:0.88rem;font-weight:700}
+        .sim-badge{background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);color:var(--warning);font-size:0.68rem;font-weight:700;padding:3px 8px;border-radius:20px}
+        .simulator-body{padding:18px;display:grid;grid-template-columns:280px 1fr;gap:20px}
+        @media(max-width:700px){.simulator-body{grid-template-columns:1fr}}
+        .sim-controls{display:flex;flex-direction:column;gap:16px}
+        .sim-slider-group{display:flex;flex-direction:column;gap:6px}
+        .sim-slider-label{display:flex;justify-content:space-between;align-items:center}
+        .sim-slider-name{font-size:0.78rem;color:var(--text-muted);font-weight:500}
+        .sim-slider-val{font-size:0.78rem;font-weight:700;font-family:var(--mono)}
+        input[type=range]{width:100%;height:4px;appearance:none;-webkit-appearance:none;background:var(--border);border-radius:2px;cursor:pointer;outline:none}
+        input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);border:2px solid #0d1117;cursor:pointer;transition:transform 0.15s}
+        input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.2)}
+        .sim-results{display:flex;flex-direction:column;gap:14px}
+        .sim-result-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+        .sim-result-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;text-align:center}
+        .sim-result-label{font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:4px}
+        .sim-result-value{font-size:1.4rem;font-weight:700;font-family:var(--mono);transition:color 0.3s}
+        .sim-impact-bar{background:var(--surface2);border-radius:var(--radius-sm);padding:12px}
+        .sim-impact-title{font-size:0.72rem;color:var(--text-muted);margin-bottom:8px;font-weight:600;text-transform:uppercase;letter-spacing:0.4px}
+        .impact-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+        .impact-label{font-size:0.75rem;color:var(--text-muted);width:100px;flex-shrink:0}
+        .impact-track{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+        .impact-fill{height:100%;border-radius:3px;transition:width 0.5s ease}
+        .impact-val{font-size:0.75rem;font-family:var(--mono);font-weight:600;width:50px;text-align:right}
+        .live-editor{background:var(--surface);border:1px solid var(--accent);border-radius:var(--radius);overflow:hidden;box-shadow:0 0 0 1px rgba(0,212,170,0.1)}
+        .live-editor-header{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:rgba(0,212,170,0.04);flex-wrap:wrap;gap:8px}
+        .live-title{display:flex;align-items:center;gap:8px;font-size:0.85rem;font-weight:700;color:var(--accent)}
+        .live-badge{background:rgba(0,212,170,0.15);color:var(--accent);font-size:0.65rem;font-weight:700;padding:2px 6px;border-radius:3px;letter-spacing:0.5px}
+        .live-actions{display:flex;gap:6px;flex-wrap:wrap}
+        .live-editor-body{overflow-x:auto}
+        .live-table{width:100%;border-collapse:collapse;font-size:0.78rem}
+        .live-table th{padding:8px 10px;text-align:center;font-size:0.66rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.4px;border-bottom:1px solid var(--border);background:var(--surface2);white-space:nowrap}
+        .live-table th:first-child{text-align:left}
+        .live-table td{padding:4px 2px;text-align:center;border-bottom:1px solid var(--border-light)}
+        .live-table td:first-child{padding:4px 10px;font-family:var(--font);font-weight:600;font-size:0.78rem;color:var(--text);text-align:left}
+        .live-table td input{background:transparent;border:none;color:var(--text);font-family:var(--mono);font-size:0.77rem;width:70px;text-align:center;padding:5px 4px;border-radius:3px;transition:all 0.15s;outline:none}
+        .live-table td input:hover{background:rgba(255,255,255,0.04)}
+        .live-table td input:focus{background:rgba(0,212,170,0.08);box-shadow:0 0 0 1px var(--accent);color:var(--accent)}
+        .live-table td.computed{font-family:var(--mono);font-size:0.75rem;padding:8px 6px;color:var(--text-muted)}
+        .live-table tr:last-child td{border-bottom:none}
+        .changed-row td{background:rgba(0,212,170,0.03)}
+        .report-gen{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+        .report-gen-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+        .report-type-selector{display:flex;gap:6px;flex-wrap:wrap}
+        .report-type-btn{padding:5px 12px;border-radius:20px;font-size:0.75rem;font-weight:600;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text-muted);transition:all 0.15s}
+        .report-type-btn.active{background:rgba(59,130,246,0.15);border-color:rgba(59,130,246,0.4);color:#93c5fd}
+        .report-gen-body{padding:18px}
+        .report-output{min-height:200px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;font-size:0.82rem;color:var(--text);line-height:1.7;font-family:var(--mono);white-space:pre-wrap}
+        .report-meta{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+        .report-meta-item{font-size:0.72rem;color:var(--text-muted)}
+        .report-meta-item span{color:var(--text);font-weight:600}
+        .report-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+        .predictive-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+        .predictive-body{padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+        .alert-card{border-radius:var(--radius-sm);padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+        .alert-card.critical{background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.25)}
+        .alert-card.warning{background:rgba(245,158,11,0.07);border:1px solid rgba(245,158,11,0.25)}
+        .alert-card.good{background:rgba(16,185,129,0.07);border:1px solid rgba(16,185,129,0.25)}
+        .alert-card .alert-icon{font-size:1.2rem;flex-shrink:0;margin-top:1px}
+        .alert-card .alert-title{font-size:0.8rem;font-weight:700;margin-bottom:3px}
+        .alert-card.critical .alert-title{color:var(--danger)} .alert-card.warning .alert-title{color:var(--warning)} .alert-card.good .alert-title{color:var(--success)}
+        .alert-card .alert-text{font-size:0.75rem;color:var(--text-muted);line-height:1.5}
+        .alert-rec{font-size:0.72rem;margin-top:6px;padding:6px 8px;border-radius:4px;line-height:1.4}
+        .alert-card.critical .alert-rec{background:rgba(239,68,68,0.1);color:var(--danger)}
+        .alert-card.warning .alert-rec{background:rgba(245,158,11,0.1);color:var(--warning)}
+        .alert-card.good .alert-rec{background:rgba(16,185,129,0.1);color:var(--success)}
+        .feature-banner{background:linear-gradient(135deg,rgba(0,212,170,0.08),rgba(59,130,246,0.08));border:1px solid rgba(0,212,170,0.25);border-radius:var(--radius);padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+        .feature-banner h2{font-size:0.85rem;font-weight:700;color:var(--accent);letter-spacing:0.4px;text-transform:uppercase}
+        .feature-banner p{font-size:0.78rem;color:var(--text-muted);margin-top:2px}
+        .feature-pills{display:flex;gap:8px;flex-wrap:wrap}
+        .pill{background:rgba(0,212,170,0.1);border:1px solid rgba(0,212,170,0.2);color:var(--accent);font-size:0.72rem;font-weight:600;padding:4px 10px;border-radius:20px;cursor:pointer;transition:all 0.15s}
+        .pill:hover{background:rgba(0,212,170,0.2)}
+        @media(max-width:640px){.main{padding:16px}.topbar{padding:12px 16px}.charts-grid{grid-template-columns:1fr}.indices-grid{grid-template-columns:1fr 1fr}}
+        ::-webkit-scrollbar{width:6px;height:6px} ::-webkit-scrollbar-track{background:var(--surface)} ::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px} ::-webkit-scrollbar-thumb:hover{background:#484f58}
+        @media print{body{background:#fff;color:#000}.topbar,.controls-bar,.chart-actions,.chart-btn,.info-btn,.btn{display:none!important}}
+
+    </style>
+</head>
+<body>
+</head>
+<body>
+
+<header class="topbar">
+    <div class="topbar-brand">
+        <div class="brand-icon">🛡️</div>
+        <div>
+            <div class="brand-title">Dashboard SST</div>
+            <div class="brand-sub">Seguridad y Salud en el Trabajo</div>
+        </div>
+    </div>
+    <div class="topbar-right">
+        <div class="status-dot"><span class="dot"></span><span id="lastUpdate">Cargando…</span></div>
+        <a href="https://www.linkedin.com/in/jcaballero07/" target="_blank" class="btn btn-ghost">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>
+            Julio Caballero
+        </a>
+    </div>
+</header>
+
+<!-- ══════════════════════════════════
+     MAIN
+══════════════════════════════════ -->
+<main class="main" id="dashboard-main">
+
+    <!-- CONTROLS -->
+    <div class="controls-bar">
+        <div class="controls-left">
+            <div class="filter-group">
+                <label>Período</label>
+                <select id="filterPeriodo" class="filter-select">
+                    <option value="all">Año Completo</option>
+                    <option value="Q1">1er Trimestre (Ene–Mar)</option>
+                    <option value="Q2">2do Trimestre (Abr–Jun)</option>
+                    <option value="Q3">3er Trimestre (Jul–Sep)</option>
+                    <option value="Q4">4to Trimestre (Oct–Dic)</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Área</label>
+                <select id="filterArea" class="filter-select">
+                    <option value="all">Todas las Áreas</option>
+                    <option value="produccion">Producción</option>
+                    <option value="logistica">Logística</option>
+                    <option value="mantenimiento">Mantenimiento</option>
+                    <option value="administracion">Administración</option>
+                </select>
+            </div>
+        </div>
+        <div class="controls-right">
+            <button class="btn btn-ghost" id="showCapaBtn">📋 Planes CAPA</button>
+            <button class="btn btn-ghost" id="exportExcelBtn">⬇ Excel</button>
+            <button class="btn btn-accent" id="exportPdfBtn">⬇ PDF</button>
+        </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid" id="kpi-section">
+        <div class="kpi-card danger">
+            <div class="kpi-icon-wrap">🚨</div>
+            <div class="kpi-value" id="kpi-accidentes">—</div>
+            <div class="kpi-label">Accidentes</div>
+            <div class="kpi-delta" id="delta-accidentes"></div>
+        </div>
+        <div class="kpi-card warning">
+            <div class="kpi-icon-wrap">⚠️</div>
+            <div class="kpi-value" id="kpi-incidentes">—</div>
+            <div class="kpi-label">Incidentes</div>
+            <div class="kpi-delta" id="delta-incidentes"></div>
+        </div>
+        <div class="kpi-card info">
+            <div class="kpi-icon-wrap">🔍</div>
+            <div class="kpi-value" id="kpi-actos">—</div>
+            <div class="kpi-label">Actos Inseguros</div>
+            <div class="kpi-delta" id="delta-actos"></div>
+        </div>
+        <div class="kpi-card warning">
+            <div class="kpi-icon-wrap">⚡</div>
+            <div class="kpi-value" id="kpi-condiciones">—</div>
+            <div class="kpi-label">Cond. Inseguras</div>
+            <div class="kpi-delta" id="delta-condiciones"></div>
+        </div>
+        <div class="kpi-card danger">
+            <div class="kpi-icon-wrap">📅</div>
+            <div class="kpi-value" id="kpi-dias">—</div>
+            <div class="kpi-label">Días Perdidos</div>
+            <div class="kpi-delta" id="delta-dias"></div>
+        </div>
+        <div class="kpi-card success">
+            <div class="kpi-icon-wrap">📋</div>
+            <div class="kpi-value" id="kpi-inspecciones">—</div>
+            <div class="kpi-label">Inspecciones</div>
+            <div class="kpi-delta" id="delta-inspecciones"></div>
+        </div>
+        <div class="kpi-card purple">
+            <div class="kpi-icon-wrap">🎓</div>
+            <div class="kpi-value" id="kpi-capacitaciones">—</div>
+            <div class="kpi-label">Capacitaciones</div>
+            <div class="kpi-delta" id="delta-capacitaciones"></div>
+        </div>
+        <div class="kpi-card info">
+            <div class="kpi-icon-wrap">⏱</div>
+            <div class="kpi-value" id="kpi-horas">—</div>
+            <div class="kpi-label">HH Trabajadas (k)</div>
+            <div class="kpi-delta" id="delta-horas"></div>
+        </div>
+    </div>
+
+    <!-- SECTION: EVENTOS MENSUALES -->
+    <div>
+        <div class="section-header">
+            <div class="section-title">📈 Análisis de Eventos Mensuales</div>
+            <div class="section-line"></div>
+        </div>
+        <div class="charts-grid">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <button class="info-btn" data-info="chartAccidentesIncidentes" title="Info">ℹ</button>
+                    <span class="chart-title">Accidentes vs Incidentes</span>
+                    <div class="chart-actions">
+                        <button class="chart-btn active" data-chart="chartAccidentesIncidentes" data-type="line" title="Líneas">〜</button>
+                        <button class="chart-btn" data-chart="chartAccidentesIncidentes" data-type="bar" title="Barras">▌</button>
+                    </div>
+                </div>
+                <div class="chart-canvas-wrap"><canvas id="chartAccidentesIncidentes"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <button class="info-btn" data-info="chartTripleComparativo" title="Info">ℹ</button>
+                    <span class="chart-title">Accidentes / Actos / Condiciones</span>
+                    <div class="chart-actions">
+                        <button class="chart-btn active" data-chart="chartTripleComparativo" data-type="bar_grouped" title="Agrupado">▌▌</button>
+                        <button class="chart-btn" data-chart="chartTripleComparativo" data-type="bar_stacked" title="Apilado">▌</button>
+                    </div>
+                </div>
+                <div class="chart-canvas-wrap"><canvas id="chartTripleComparativo"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <button class="info-btn" data-info="chartHorasDiasPerdidos" title="Info">ℹ</button>
+                    <span class="chart-title">Horas Trabajadas vs Días Perdidos</span>
+                </div>
+                <div class="chart-canvas-wrap"><canvas id="chartHorasDiasPerdidos"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <button class="info-btn" data-info="chartEvolucionIndices" title="Info">ℹ</button>
+                    <span class="chart-title">Evolución Mensual de Índices</span>
+                </div>
+                <div class="chart-canvas-wrap"><canvas id="chartEvolucionIndices"></canvas></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECTION: TENDENCIAS -->
+    <div>
+        <div class="section-header">
+            <div class="section-title">📊 Tendencias y Acumulados</div>
+            <div class="section-line"></div>
+        </div>
+        <div class="charts-grid">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <button class="info-btn" data-info="chartIfMovil" title="Info">ℹ</button>
+                    <span class="chart-title">IF Acumulado (Móvil)</span>
+                    <div class="chart-actions">
+                        <button class="chart-btn active" data-chart="chartIfMovil" data-type="line" title="Línea">〜</button>
+                        <button class="chart-btn" data-chart="chartIfMovil" data-type="area" title="Área">▲</button>
+                    </div>
+                </div>
+                <div class="chart-canvas-wrap"><canvas id="chartIfMovil"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <button class="info-btn" data-info="chartHorasAcumuladasAccidentes" title="Info">ℹ</button>
+                    <span class="chart-title">HH Acumuladas vs Accidentes Acum.</span>
+                </div>
+                <div class="chart-canvas-wrap"><canvas id="chartHorasAcumuladasAccidentes"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <button class="info-btn" data-info="chartCapacitacionesEventos" title="Info">ℹ</button>
+                    <span class="chart-title">Capacitaciones Acum. vs Eventos Acum.</span>
+                </div>
+                <div class="chart-canvas-wrap"><canvas id="chartCapacitacionesEventos"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <button class="info-btn" data-info="chartCumplimiento" title="Info">ℹ</button>
+                    <span class="chart-title">Cumplimiento Plan SST (%)</span>
+                    <div class="chart-actions">
+                        <button class="chart-btn active" data-chart="chartCumplimiento" data-type="line" title="Línea">〜</button>
+                        <button class="chart-btn" data-chart="chartCumplimiento" data-type="area" title="Área">▲</button>
+                    </div>
+                </div>
+                <div class="chart-canvas-wrap"><canvas id="chartCumplimiento"></canvas></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECTION: INDICADORES (Gauges + Radar) -->
+    <div>
+        <div class="section-header">
+            <div class="section-title">🎯 Indicadores Reactivos y Radar</div>
+            <div class="section-line"></div>
+        </div>
+        <div class="indices-grid">
+            <div class="gauge-card">
+                <div class="gauge-header">
+                    <span class="gauge-label">Índice de Frecuencia (IF)</span>
+                    <button class="info-btn" data-info="gaugeIF" title="Info">ℹ</button>
+                </div>
+                <div class="gauge-canvas-wrap"><canvas id="gaugeIF"></canvas></div>
+                <div class="gauge-meta">
+                    <span class="gauge-target">Meta: ≤ 5.0</span>
+                    <span class="gauge-status" id="statusIF">—</span>
+                </div>
+            </div>
+            <div class="gauge-card">
+                <div class="gauge-header">
+                    <span class="gauge-label">Índice de Severidad (IG)</span>
+                    <button class="info-btn" data-info="gaugeIG" title="Info">ℹ</button>
+                </div>
+                <div class="gauge-canvas-wrap"><canvas id="gaugeIG"></canvas></div>
+                <div class="gauge-meta">
+                    <span class="gauge-target">Meta: ≤ 20.0</span>
+                    <span class="gauge-status" id="statusIG">—</span>
+                </div>
+            </div>
+            <div class="gauge-card">
+                <div class="gauge-header">
+                    <span class="gauge-label">Índice de Accidentabilidad (IA)</span>
+                    <button class="info-btn" data-info="gaugeIA" title="Info">ℹ</button>
+                </div>
+                <div class="gauge-canvas-wrap"><canvas id="gaugeIA"></canvas></div>
+                <div class="gauge-meta">
+                    <span class="gauge-target">Meta: ≤ 1.0</span>
+                    <span class="gauge-status" id="statusIA">—</span>
+                </div>
+            </div>
+            <div class="chart-card" style="min-height:260px">
+                <div class="chart-header">
+                    <button class="info-btn" data-info="chartRadar" title="Info">ℹ</button>
+                    <span class="chart-title">Radar Multidimensional SST</span>
+                </div>
+                <div class="chart-canvas-wrap"><canvas id="chartRadar"></canvas></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECTION: DATA TABLE -->
+    <div>
+        <div class="section-header">
+            <div class="section-title">📋 Base de Datos Mensual</div>
+            <div class="section-line"></div>
+        </div>
+        <div class="table-wrap" style="overflow-x:auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Mes</th>
+                        <th>Accidentes</th>
+                        <th>Incidentes</th>
+                        <th>Actos Inseg.</th>
+                        <th>Cond. Inseg.</th>
+                        <th>Inspecciones</th>
+                        <th>Capacitaciones</th>
+                        <th>HH Trabajadas</th>
+                        <th>Días Perdidos</th>
+                        <th>IF Mensual</th>
+                        <th>IG Mensual</th>
+                        <th>Cumplimiento</th>
+                    </tr>
+                </thead>
+                <tbody id="data-table-body"></tbody>
+                <tfoot>
+                    <tr id="data-table-footer">
+                        <td>TOTAL / PROM.</td>
+                        <td id="ft-acc"></td><td id="ft-inc"></td>
+                        <td id="ft-act"></td><td id="ft-cond"></td>
+                        <td id="ft-ins"></td><td id="ft-cap"></td>
+                        <td id="ft-hh"></td><td id="ft-dias"></td>
+                        <td id="ft-if"></td><td id="ft-ig"></td>
+                        <td id="ft-cum"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+    <!-- ===== FEATURE BANNER ===== -->
+    <div class="feature-banner">
+        <div>
+            <h2>⚡ Características Enterprise Activas</h2>
+            <p>Simulador de escenarios · Análisis con IA · Alertas predictivas · Generador de reportes automático</p>
+        </div>
+        <div class="feature-pills">
+            <span class="pill" onclick="scrollToSection('simulator-section')">⚡ Simulador</span>
+            <span class="pill" onclick="scrollToSection('ai-section')">✦ IA</span>
+            <span class="pill" onclick="scrollToSection('alerts-section')">🔔 Alertas</span>
+            <span class="pill" onclick="scrollToSection('report-section')">📄 Reportes</span>
+        </div>
+    </div>
+
+
+    <!-- ===== ALERTAS PREDICTIVAS ===== -->
+    <div id="alerts-section">
+        <div class="section-header">
+            <div class="section-title" style="color:var(--warning)">🔔 Alertas Predictivas y Diagnóstico Automático</div>
+            <div class="section-line"></div>
+        </div>
+        <div class="predictive-panel">
+            <div class="predictive-body" id="alertsBody">
+                <div style="color:var(--text-muted);font-size:.82rem;padding:8px">Calculando alertas…</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== SIMULADOR DE ESCENARIOS ===== -->
+    <div id="simulator-section">
+        <div class="section-header">
+            <div class="section-title" style="color:var(--warning)">⚡ Simulador de Escenarios — Proyecciones en Tiempo Real</div>
+            <div class="section-line"></div>
+        </div>
+        <div class="simulator-panel">
+            <div class="simulator-header">
+                <div>
+                    <div class="sim-title">Simulador Interactivo de Impacto</div>
+                    <div style="font-size:.75rem;color:var(--text-muted);margin-top:2px">Ajusta los parámetros y ve cómo cambian los índices al instante</div>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center">
+                    <span class="sim-badge">TIEMPO REAL</span>
+                </div>
+            </div>
+            <div class="simulator-body">
+                <div class="sim-controls">
+                    <div class="sim-slider-group">
+                        <div class="sim-slider-label"><span class="sim-slider-name">📉 Reducción accidentes (%)</span><span class="sim-slider-val" id="sv-acc">0%</span></div>
+                        <input type="range" min="-50" max="80" value="0" id="s-acc" oninput="runSimulation()">
+                    </div>
+                    <div class="sim-slider-group">
+                        <div class="sim-slider-label"><span class="sim-slider-name">📋 Más inspecciones (%)</span><span class="sim-slider-val" id="sv-insp">0%</span></div>
+                        <input type="range" min="0" max="100" value="0" id="s-insp" oninput="runSimulation()">
+                    </div>
+                    <div class="sim-slider-group">
+                        <div class="sim-slider-label"><span class="sim-slider-name">🎓 Más capacitaciones (%)</span><span class="sim-slider-val" id="sv-cap">0%</span></div>
+                        <input type="range" min="0" max="100" value="0" id="s-cap" oninput="runSimulation()">
+                    </div>
+                    <div class="sim-slider-group">
+                        <div class="sim-slider-label"><span class="sim-slider-name">📅 Reducción días perdidos (%)</span><span class="sim-slider-val" id="sv-dias">0%</span></div>
+                        <input type="range" min="-30" max="80" value="0" id="s-dias" oninput="runSimulation()">
+                    </div>
+                    <div class="sim-slider-group">
+                        <div class="sim-slider-label"><span class="sim-slider-name">⏱ Variación HH trabajadas (%)</span><span class="sim-slider-val" id="sv-hh">0%</span></div>
+                        <input type="range" min="-20" max="40" value="0" id="s-hh" oninput="runSimulation()">
+                    </div>
+                </div>
+                <div class="sim-results">
+                    <div class="sim-result-grid">
+                        <div class="sim-result-card">
+                            <div class="sim-result-label">IF Proyectado</div>
+                            <div class="sim-result-value" id="sim-if" style="color:var(--accent2)">—</div>
+                        </div>
+                        <div class="sim-result-card">
+                            <div class="sim-result-label">IG Proyectado</div>
+                            <div class="sim-result-value" id="sim-ig" style="color:var(--warning)">—</div>
+                        </div>
+                        <div class="sim-result-card">
+                            <div class="sim-result-label">IA Proyectado</div>
+                            <div class="sim-result-value" id="sim-ia" style="color:var(--purple)">—</div>
+                        </div>
+                        <div class="sim-result-card">
+                            <div class="sim-result-label">Accidentes</div>
+                            <div class="sim-result-value" id="sim-acc" style="color:var(--danger)">—</div>
+                        </div>
+                        <div class="sim-result-card">
+                            <div class="sim-result-label">Días perdidos</div>
+                            <div class="sim-result-value" id="sim-dias" style="color:var(--warning)">—</div>
+                        </div>
+                        <div class="sim-result-card">
+                            <div class="sim-result-label">Ahorro estimado</div>
+                            <div class="sim-result-value" id="sim-saving" style="color:var(--success);font-size:1rem">—</div>
+                        </div>
+                    </div>
+                    <div class="sim-impact-bar">
+                        <div class="sim-impact-title">Impacto por dimensión</div>
+                        <div class="impact-row">
+                            <div class="impact-label">IF</div>
+                            <div class="impact-track"><div class="impact-fill" id="bar-if" style="background:var(--accent2)"></div></div>
+                            <div class="impact-val" id="bar-if-val" style="color:var(--accent2)">—</div>
+                        </div>
+                        <div class="impact-row">
+                            <div class="impact-label">IG</div>
+                            <div class="impact-track"><div class="impact-fill" id="bar-ig" style="background:var(--warning)"></div></div>
+                            <div class="impact-val" id="bar-ig-val" style="color:var(--warning)">—</div>
+                        </div>
+                        <div class="impact-row">
+                            <div class="impact-label">Cumplim.</div>
+                            <div class="impact-track"><div class="impact-fill" id="bar-cum" style="background:var(--success)"></div></div>
+                            <div class="impact-val" id="bar-cum-val" style="color:var(--success)">—</div>
+                        </div>
+                    </div>
+                    <div style="background:var(--surface2);border-radius:var(--radius-sm);padding:12px">
+                        <div style="font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;font-weight:600;margin-bottom:6px">Conclusión del escenario</div>
+                        <div id="sim-conclusion" style="font-size:.8rem;color:var(--text);line-height:1.6">Ajusta los sliders para ver la proyección.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== ANÁLISIS CON IA ===== -->
+    <div id="ai-section">
+        <div class="section-header">
+            <div class="section-title" style="color:#a78bfa">✦ Análisis Inteligente con IA — Diagnósticos Automáticos</div>
+            <div class="section-line"></div>
+        </div>
+        <div class="ai-panel">
+            <div class="ai-panel-header">
+                <div class="ai-header-left">
+                    <div class="ai-brain-icon">🧠</div>
+                    <div>
+                        <div class="ai-title">Motor de Análisis IA</div>
+                        <div class="ai-subtitle">Genera diagnósticos ejecutivos, recomendaciones y planes de acción automáticamente</div>
+                    </div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <button class="btn btn-ai" onclick="runAIAnalysis('ejecutivo')">📊 Reporte Ejecutivo</button>
+                    <button class="btn btn-ai" onclick="runAIAnalysis('causas')">🔍 Causas Raíz</button>
+                    <button class="btn btn-ai" onclick="runAIAnalysis('plan')">📋 Plan CAPA</button>
+                    <button class="btn btn-ai" onclick="runAIAnalysis('prediccion')">🔮 Predicción</button>
+                </div>
+            </div>
+            <div class="ai-body">
+                <div id="aiOutput" class="ai-output loading">Selecciona un tipo de análisis para que la IA procese tus datos de SST y genere un diagnóstico profesional…</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== GENERADOR DE REPORTES ===== -->
+    <div id="report-section">
+        <div class="section-header">
+            <div class="section-title">📄 Generador Automático de Reportes con IA</div>
+            <div class="section-line"></div>
+        </div>
+        <div class="report-gen">
+            <div class="report-gen-header">
+                <div>
+                    <div style="font-size:.88rem;font-weight:700">Tipo de Reporte</div>
+                    <div style="font-size:.72rem;color:var(--text-muted);margin-top:2px">La IA genera el contenido completo, listo para enviar a dirección</div>
+                </div>
+                <div class="report-type-selector" id="reportTypeSelector">
+                    <button class="report-type-btn active" data-type="mensual">Mensual</button>
+                    <button class="report-type-btn" data-type="trimestral">Trimestral</button>
+                    <button class="report-type-btn" data-type="anual">Anual</button>
+                    <button class="report-type-btn" data-type="incidente">Por Incidente</button>
+                    <button class="report-type-btn" data-type="regulatorio">Regulatorio</button>
+                </div>
+            </div>
+            <div class="report-gen-body">
+                <div class="report-meta">
+                    <div class="report-meta-item">Empresa: <span id="rpt-empresa">Empresa Demo S.A.</span></div>
+                    <div class="report-meta-item">Período: <span id="rpt-periodo">Año 2025</span></div>
+                    <div class="report-meta-item">Generado: <span id="rpt-fecha">—</span></div>
+                    <div class="report-meta-item">Estado: <span id="rpt-estado" style="color:var(--text-muted)">Pendiente</span></div>
+                </div>
+                <div class="report-output" id="reportOutput">El reporte se generará aquí con el contenido completo para presentación a dirección…</div>
+                <div class="report-actions">
+                    <button class="btn btn-ai" onclick="generateReport()">✦ Generar con IA</button>
+                    <button class="btn btn-sm" style="background:var(--surface2);border:1px solid var(--border)" onclick="copyReport()">📋 Copiar</button>
+                    <button class="btn btn-sm" style="background:var(--surface2);border:1px solid var(--border)" onclick="exportReportTxt()">⬇ .txt</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<!-- ══════════════════════════════════
+     MODALS
+══════════════════════════════════ -->
+
+<!-- Alert Modal -->
+<div class="modal-backdrop" id="modalAlert">
+    <div class="modal-box modal-sm">
+        <div class="modal-header">
+            <span class="modal-title" style="color:var(--danger)">⚠ Alerta Crítica de Seguridad</span>
+            <button class="modal-close" data-close="modalAlert">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="alert-banner">
+                <span class="alert-icon">🚨</span>
+                <div>
+                    <div class="alert-title">Umbral Superado</div>
+                    <div class="alert-text" id="alertText">—</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Info Modal -->
+<div class="modal-backdrop" id="modalInfo">
+    <div class="modal-box modal-sm">
+        <div class="modal-header">
+            <span class="modal-title" id="infoTitle">Información</span>
+            <button class="modal-close" data-close="modalInfo">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="info-block">
+                <div class="info-block-title">¿Qué mide?</div>
+                <p id="infoImportance"></p>
+            </div>
+            <div class="info-block">
+                <div class="info-block-title">Fórmula</div>
+                <div class="formula-box" id="infoFormula"></div>
+            </div>
+            <div class="info-block">
+                <div class="info-block-title">Interpretación</div>
+                <p id="infoInterpretation"></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- CAPA Modal -->
+<div class="modal-backdrop" id="modalCapa">
+    <div class="modal-box modal-lg">
+        <div class="modal-header">
+            <span class="modal-title">📋 Planes de Acción Correctiva y Preventiva (CAPA)</span>
+            <button class="modal-close" data-close="modalCapa">✕</button>
+        </div>
+        <div class="modal-body">
+            <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:16px;">
+                Registro de hallazgos y sus acciones correctivas/preventivas asociadas. Actualice el estado según avance.
+            </p>
+            <div style="overflow-x:auto;">
+                <table class="capa-table" id="capaTable">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Hallazgo</th>
+                            <th>Acción Correctiva</th>
+                            <th>Responsable</th>
+                            <th>Prioridad</th>
+                            <th>Fecha Límite</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="capaBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<script src="script.js"></script>
+
+</body>
+</html>
